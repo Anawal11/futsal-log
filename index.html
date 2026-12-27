@@ -73,7 +73,7 @@ textarea{min-height:84px;resize:vertical}label{display:block;font-weight:500}lab
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:null},copy=o=>JSON.parse(JSON.stringify(o));
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c,12)},add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},today=()=>iso(new Date()),nice=(s,o={weekday:'short',day:'numeric',month:'short'})=>dt(s).toLocaleDateString('en-GB',o);
-const VERSION='4 (27 Dec 2026)';
+const VERSION='5 (27 Dec 2026, 5:52 PM)';
 const START='2026-12-28',yt='https://www.youtube.com/watch?v=';
 
 /* ---------- plan ---------- */
@@ -174,7 +174,7 @@ function vProgress(){const b=S.body[today()]||{},bs=f=>Object.keys(S.body).sort(
  <h2>Your lifts</h2><label>Exercise${sel('pick',Object.entries(NAMES),pick)}</label>${chart(lift,'kg')}
  <h2>Past sessions</h2><div class="hist">${hs.map(k=>{const[a,m]=prog(k);return`<button data-day="${k}"><span>${nice(k)}: ${TYPES[typeFor(k)][0]}</span><span>${a}/${m}</span></button>`}).join('')||'<p class="mut">Sessions you log will show up here.</p>'}</div>`}
 function vMore(){const m=S.settings.main||{},g=m.gates||{};
- return`<h2>App updates</h2><p>You have version ${VERSION}.</p><p><button class="go" id="chk">Check for updates</button></p><p class="mut">Don’t delete the app from your Home Screen to update it. That deletes your logs.</p><h2>Your phase</h2><p>Phases follow the plan’s dates. Stay in your current phase until you can tick all three checks.</p><label>Phase${sel('phase',[['','Follow the dates'],[1,'Phase 1: control'],[2,'Phase 2: power'],[3,'Phase 3: match speed']],m.phase)}</label>${GATES.map((t,i)=>`<label class="ck"><input type="checkbox" id="g${i}" data-g="${i}"${g[i]?' checked':''}><span>${t}</span></label>`).join('')}<p><button id="gclr">Clear the checks</button></p>
+ return`<h2>App updates</h2><p>You have version ${VERSION}.<br><span class="mut" id="lk">${lookTxt()}</span></p><p><button class="go" id="chk">Check for updates</button></p><p class="mut">Don’t delete the app from your Home Screen to update it. That deletes your logs.</p><h2>Your phase</h2><p>Phases follow the plan’s dates. Stay in your current phase until you can tick all three checks.</p><label>Phase${sel('phase',[['','Follow the dates'],[1,'Phase 1: control'],[2,'Phase 2: power'],[3,'Phase 3: match speed']],m.phase)}</label>${GATES.map((t,i)=>`<label class="ck"><input type="checkbox" id="g${i}" data-g="${i}"${g[i]?' checked':''}><span>${t}</span></label>`).join('')}<p><button id="gclr">Clear the checks</button></p>
  <h2>Stop and get checked if</h2><p>Your shoulder slips, catches or hurts into the next day. Your knee swells, locks or gives way. Your hamstring gives a sudden sharp pain.</p>
  <h2>Backup</h2><p id="status">${statusText()}</p><p><button class="go" id="bk">Copy all my data</button></p><label>Restore from a backup<textarea id="bkin" placeholder="Paste your backup here"></textarea></label><p><button id="rs">Restore</button></p><p class="mut">Restoring keeps the newest copy of each day.</p><p id="msg" class="up" role="status"></p>`}
 function head(){const t=typeFor(date),p=phaseFor(date),w=weekNo(date),mon=add(date,-((dt(date).getDay()+6)%7)),tr=tab==='train';
@@ -194,8 +194,8 @@ function tick(){const n=Date.now(),i=tm.steps.findIndex(s=>s.end>n);if(i<0){beep
 function ivSteps(v){const a=[['Get ready',10]];for(let b=1;b<=v.b;b++){for(let i=1;i<=v.n;i++){a.push([`Run ${i} of ${v.n}`+(v.b>1?`, block ${b} of ${v.b}`:''),v.w]);if(i<v.n||b<v.b&&!v.br||v.b===1)a.push([v.w===60?'Easy':'Stand',v.r])}if(b<v.b)a.push(['Rest before block '+(b+1),v.br])}return a}
 
 /* ---------- updates: read the live page, compare versions, swap the saved copy ---------- */
-let fresh=null,looked=0;
-async function look(){looked=Date.now();const x=await fetch('./?t='+looked,{cache:'no-store'});if(!x.ok)throw 0;const h=await x.text(),v=h.match(/const VERSION='([^']+)'/)?.[1];if(!v)throw 0;fresh=v===VERSION?null:h;$('upd').hidden=!fresh;return!!fresh}
+let fresh=null,looked=0,okAt=0;const lookTxt=()=>okAt?'Last checked at '+new Date(okAt).toLocaleTimeString('en-GB',{hour:'numeric',minute:'2-digit',hour12:true}):'Not checked yet';
+async function look(){looked=Date.now();const x=await fetch('./?t='+looked,{cache:'no-store'});if(!x.ok)throw 0;const h=await x.text(),v=h.match(/const VERSION='([^']+)'/)?.[1];if(!v)throw 0;fresh=v===VERSION?null:h;$('upd').hidden=!fresh;okAt=Date.now();if($('lk'))$('lk').textContent=lookTxt();return!!fresh}
 async function refresh(){keep();try{const c=await caches.open('futsal-log-app');await c.put('./',new Response(fresh,{headers:{'Content-Type':'text/html; charset=utf-8'}}))}catch{}location.reload()}
 /* ---------- actions ---------- */
 async function clip(t,b){const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{let a=$('cpout');if(!a){a=document.createElement('textarea');a.id='cpout';a.readOnly=true;a.setAttribute('aria-label','Text to copy');b.after(a)}a.value=t;a.focus();a.select();b.textContent='Select and copy the text below'}setTimeout(()=>b.textContent=o,2500)}
