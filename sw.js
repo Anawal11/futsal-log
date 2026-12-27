@@ -4,9 +4,9 @@ self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url),mine=u.origin===location.origin,font=/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
-  if(e.request.method!=='GET'||!(mine||font))return;
-  const key=e.request.mode==='navigate'?'./':e.request;
-  const net=fetch(e.request).then(async r=>{if(r.ok||r.type==='opaque'){const c=await caches.open(C);await c.put(key,r.clone())}return r});
+  if(e.request.method!=='GET'||!(mine||font)||u.searchParams.has('t'))return;
+  const nav=e.request.mode==='navigate',key=nav?'./':e.request;
+  const net=fetch(nav?'./?t='+Date.now():e.request,nav?{cache:'no-store'}:{}).then(async r=>{if(r.ok||r.type==='opaque'){const c=await caches.open(C);await c.put(key,r.clone())}return r});
   const old=caches.match(key);
   e.waitUntil(net.catch(()=>{}));
   if(font)return e.respondWith(old.then(o=>o||net));

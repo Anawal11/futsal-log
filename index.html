@@ -59,6 +59,7 @@ textarea{min-height:84px;resize:vertical}label{display:block;font-weight:500}lab
 .tabs .in{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-block:6px}.tabs button{background:none;padding:4px}.tabs button[aria-current=page]{background:var(--court);color:#fff}
 #clock{position:fixed;inset:auto 0 calc(57px + env(safe-area-inset-bottom,0px));background:var(--hot);color:light-dark(#fff,#1a0805);z-index:3}
 #clock .in{display:flex;align-items:center;gap:12px;padding-block:8px}#clock b{font:700 36px/1 "Barlow Condensed",sans-serif;min-width:78px;font-variant-numeric:tabular-nums}#clock span{flex:1;font-weight:600;line-height:1.2}#clock button{background:#ffffff38;color:inherit}
+#upd{position:fixed;inset:auto 0 calc(57px + env(safe-area-inset-bottom,0px));background:#fff;color:#0a2a78;z-index:2;border-top:2px solid var(--court)}#upd .in{display:flex;align-items:center;gap:12px;padding-block:10px}#upd span{flex:1;font-weight:600;line-height:1.25}#upd button{background:#0a4bd0;color:#fff}
 .hist{display:grid;gap:8px}.hist button{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%}
 .chart{width:100%;height:180px;display:block}
 .t{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px 54px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.t b{text-align:right}
@@ -66,11 +67,13 @@ textarea{min-height:84px;resize:vertical}label{display:block;font-weight:500}lab
 </style>
 <main id="app"></main>
 <div id="clock" role="timer" hidden><div class="in"><b id="ctime"></b><span id="clab"></span><button id="cstop">Stop</button></div></div>
+<div id="upd" role="status" hidden><div class="in"><span>A new version is ready. Your logs will stay.</span><button id="updgo">Refresh</button></div></div>
 <nav class="tabs" aria-label="Sections"><div class="in" id="tabs"><button data-tab="train">Train</button><button data-tab="progress">Progress</button><button data-tab="tests">Tests</button><button data-tab="more">More</button></div></nav>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:null},copy=o=>JSON.parse(JSON.stringify(o));
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c,12)},add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},today=()=>iso(new Date()),nice=(s,o={weekday:'short',day:'numeric',month:'short'})=>dt(s).toLocaleDateString('en-GB',o);
+const VERSION='4 (27 Dec 2026)';
 const START='2026-12-28',yt='https://www.youtube.com/watch?v=';
 
 /* ---------- plan ---------- */
@@ -171,7 +174,7 @@ function vProgress(){const b=S.body[today()]||{},bs=f=>Object.keys(S.body).sort(
  <h2>Your lifts</h2><label>Exercise${sel('pick',Object.entries(NAMES),pick)}</label>${chart(lift,'kg')}
  <h2>Past sessions</h2><div class="hist">${hs.map(k=>{const[a,m]=prog(k);return`<button data-day="${k}"><span>${nice(k)}: ${TYPES[typeFor(k)][0]}</span><span>${a}/${m}</span></button>`}).join('')||'<p class="mut">Sessions you log will show up here.</p>'}</div>`}
 function vMore(){const m=S.settings.main||{},g=m.gates||{};
- return`<h2>Your phase</h2><p>Phases follow the plan’s dates. Stay in your current phase until you can tick all three checks.</p><label>Phase${sel('phase',[['','Follow the dates'],[1,'Phase 1: control'],[2,'Phase 2: power'],[3,'Phase 3: match speed']],m.phase)}</label>${GATES.map((t,i)=>`<label class="ck"><input type="checkbox" id="g${i}" data-g="${i}"${g[i]?' checked':''}><span>${t}</span></label>`).join('')}<p><button id="gclr">Clear the checks</button></p>
+ return`<h2>App updates</h2><p>You have version ${VERSION}.</p><p><button class="go" id="chk">Check for updates</button></p><p class="mut">Don’t delete the app from your Home Screen to update it. That deletes your logs.</p><h2>Your phase</h2><p>Phases follow the plan’s dates. Stay in your current phase until you can tick all three checks.</p><label>Phase${sel('phase',[['','Follow the dates'],[1,'Phase 1: control'],[2,'Phase 2: power'],[3,'Phase 3: match speed']],m.phase)}</label>${GATES.map((t,i)=>`<label class="ck"><input type="checkbox" id="g${i}" data-g="${i}"${g[i]?' checked':''}><span>${t}</span></label>`).join('')}<p><button id="gclr">Clear the checks</button></p>
  <h2>Stop and get checked if</h2><p>Your shoulder slips, catches or hurts into the next day. Your knee swells, locks or gives way. Your hamstring gives a sudden sharp pain.</p>
  <h2>Backup</h2><p id="status">${statusText()}</p><p><button class="go" id="bk">Copy all my data</button></p><label>Restore from a backup<textarea id="bkin" placeholder="Paste your backup here"></textarea></label><p><button id="rs">Restore</button></p><p class="mut">Restoring keeps the newest copy of each day.</p><p id="msg" class="up" role="status"></p>`}
 function head(){const t=typeFor(date),p=phaseFor(date),w=weekNo(date),mon=add(date,-((dt(date).getDay()+6)%7)),tr=tab==='train';
@@ -190,6 +193,10 @@ function stopT(){clearInterval(tm?.h);tm=null;$('clock').hidden=true;try{lock?.r
 function tick(){const n=Date.now(),i=tm.steps.findIndex(s=>s.end>n);if(i<0){beep(1040);return stopT()}if(i!==tm.i){if(tm.i>=0)beep(tm.steps[i].l.startsWith('Run')?1040:620);tm.i=i}const s=Math.ceil((tm.steps[i].end-n)/1000);$('ctime').textContent=Math.floor(s/60)+':'+pad(s%60);$('clab').textContent=tm.steps[i].l;$('clock').hidden=false}
 function ivSteps(v){const a=[['Get ready',10]];for(let b=1;b<=v.b;b++){for(let i=1;i<=v.n;i++){a.push([`Run ${i} of ${v.n}`+(v.b>1?`, block ${b} of ${v.b}`:''),v.w]);if(i<v.n||b<v.b&&!v.br||v.b===1)a.push([v.w===60?'Easy':'Stand',v.r])}if(b<v.b)a.push(['Rest before block '+(b+1),v.br])}return a}
 
+/* ---------- updates: read the live page, compare versions, swap the saved copy ---------- */
+let fresh=null,looked=0;
+async function look(){looked=Date.now();const x=await fetch('./?t='+looked,{cache:'no-store'});if(!x.ok)throw 0;const h=await x.text(),v=h.match(/const VERSION='([^']+)'/)?.[1];if(!v)throw 0;fresh=v===VERSION?null:h;$('upd').hidden=!fresh;return!!fresh}
+async function refresh(){keep();try{const c=await caches.open('futsal-log-app');await c.put('./',new Response(fresh,{headers:{'Content-Type':'text/html; charset=utf-8'}}))}catch{}location.reload()}
 /* ---------- actions ---------- */
 async function clip(t,b){const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{let a=$('cpout');if(!a){a=document.createElement('textarea');a.id='cpout';a.readOnly=true;a.setAttribute('aria-label','Text to copy');b.after(a)}a.value=t;a.focus();a.select();b.textContent='Select and copy the text below'}setTimeout(()=>b.textContent=o,2500)}
 function sumText(d){const s=S.sessions[d]||{},c=s.check||{};return`${nice(d)}: ${TYPES[typeFor(d)][0]}, phase ${phaseFor(d)}\n`+list(d).map(e=>{const a=(s.sets?.[e.id]||[]).filter(x=>x?.ok);return`- ${e.n} (${e.t}): `+(e.k==='tick'?`${a.length}/${e.s} done`:a.length?lastTxt({a},e)+(e.k[1]==='2'?' (left/right)':''):'not done')}).join('\n')+`\nLeft shoulder: ${c.shoulder||'-'}. Legs: ${c.legs||'-'}. Sleep: ${c.sleep||'-'}.${c.note?'\nNotes: '+c.note:''}`}
@@ -202,6 +209,8 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
   b.setAttribute('aria-pressed',a[i].ok);save('sessions',date);bar();if(a[i].ok&&e.rest&&i<e.s-1)start([[`Rest. Next: set ${i+2} of ${e.n}`,e.rest]])}
  else if(D.save){const c=D.save,k=c==='body'?today():date,o=S[c][k];let m='Nothing to save yet';if(o){save(c,k);m=lsOK?'Saved ✓':'Couldn’t save. Copy a backup'}
   if(c==='body'&&o){const y=scrollY;render();scrollTo(0,y)}const n=document.querySelector(`[data-save=${c}]`),t=n.textContent;n.textContent=m;n.disabled=true;setTimeout(()=>{n.textContent=t;n.disabled=false},2000)}
+ else if(b.id==='updgo')refresh();
+ else if(b.id==='chk'){if(fresh)return refresh();b.disabled=true;b.textContent='Checking…';look().then(n=>b.textContent=n?'Refresh now':'You have the newest version').catch(()=>b.textContent='Couldn’t check. Are you online?').finally(()=>{b.disabled=false;if(!fresh)setTimeout(()=>b.textContent='Check for updates',3000)})}
  else if(b.id==='cstop')stopT();
  else if(b.id==='iv')start(ivSteps(list(date).find(e=>e.iv).iv));
  else if(b.id==='cp')clip(sumText(date),b);
@@ -222,10 +231,10 @@ document.addEventListener('change',ev=>{const e=ev.target,m=()=>S.settings.main|
  else if(e.id==='pick'){pick=e.value;render()}
  else if(e.id==='tdate'&&e.value){date=e.value;render()}
  else if(e.dataset.b)$('wch').innerHTML=chart(Object.keys(S.body).sort().map(k=>[k,num(S.body[k].kg)]).filter(a=>a[1]),'kg')});
-let seen=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&seen!==today()){if(date===seen)date=today();seen=today();if(!typing())render()}});
+let seen=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-looked>6e4)look().catch(()=>{});if(!document.hidden&&seen!==today()){if(date===seen)date=today();seen=today();if(!typing())render()}});
 const boot=d=>{if(d?.tab){tab=d.tab;date=d.date||date;pick=d.pick||pick}render();connect()};
 self.claude?.hot?.snapshot?.(()=>({tab,date,pick}));
 self.claude?.hot?.ready?claude.hot.ready(boot):boot(self.claude?.hot?.data);
-navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{});
+look().catch(()=>{});navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{});
 }
 </script></body></html>
